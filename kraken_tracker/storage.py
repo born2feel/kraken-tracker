@@ -4,6 +4,8 @@ import csv
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from stat import S_IMODE
+from tempfile import NamedTemporaryFile
 
 from .models import Candle
 
@@ -54,18 +56,29 @@ def save(path: Path, candles: list[Candle]) -> int:
     It also fixes the last candle: saved while still open, it is overwritten with
     its final values on the next run.
     """
-    rows = {(r["pair"], r["time"]): r for r in _load_rows(path)}
+    destination = path.resolve()
+    rows = {(r["pair"], r["time"]): r for r in _load_rows(destination)}
     before = len(rows)
     for candle in candles:
         row = _to_row(candle)
         rows[(row["pair"], row["time"])] = row
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as f:
-        # "\n" instead of the csv default "\r\n": same file on Windows and in CI, clean diffs
-        writer = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows[key] for key in sorted(rows))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = NamedTemporaryFile(
+        mode="w", encoding="utf-8", newline="", dir=destination.parent, delete=False
+    )
+    temporary_path = Path(temporary.name)
+    try:
+        with temporary:
+            # Keep line endings consistent across Windows and CI.
+            writer = csv.DictWriter(temporary, fieldnames=FIELDS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows[key] for key in sorted(rows))
+        if destination.exists():
+            temporary_path.chmod(S_IMODE(destination.stat().st_mode))
+        temporary_path.replace(destination)
+    finally:
+        temporary_path.unlink(missing_ok=True)
     return len(rows) - before
 
 

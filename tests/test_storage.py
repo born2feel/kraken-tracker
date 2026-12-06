@@ -1,5 +1,8 @@
+import csv
 from dataclasses import replace
 from decimal import Decimal
+
+import pytest
 
 from kraken_tracker import storage
 from kraken_tracker.parser import parse_ohlc
@@ -42,6 +45,28 @@ def test_load_filters_by_pair(tmp_path):
 
     assert {c.pair for c in storage.load(path, "BTC/USD")} == {"BTC/USD"}
     assert len(storage.load(path)) == 6
+
+
+def test_interrupted_save_preserves_existing_csv(tmp_path, monkeypatch):
+    path = tmp_path / "daily.csv"
+    initial = candles()
+    storage.save(path, initial)
+    original = path.read_bytes()
+    final = replace(initial[-1], close=Decimal("2450.00"), closed=True)
+
+    def write_one_then_fail(writer, rows):
+        writer.writerow(next(iter(rows)))
+        raise OSError("write interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(csv.DictWriter, "writerows", write_one_then_fail)
+        with pytest.raises(OSError, match="write interrupted"):
+            storage.save(path, [final])
+
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+    assert storage.save(path, [final]) == 0
+    assert storage.load(path) == [*initial[:-1], final]
 
 
 def test_csv_uses_unix_line_endings(tmp_path):
