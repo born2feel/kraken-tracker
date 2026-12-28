@@ -19,7 +19,7 @@ the dataset in [`data/`](data) every day, so the chart below is always fresh.
 - Price + volume charts, from the API or from the collected data
 - Retries with exponential backoff on rate limits, 5xx errors and network failures
 - Daily auto-update via GitHub Actions
-- 40 tests that never touch the network, CI on Python 3.11–3.13, linting with ruff
+- 44 tests that never touch the network, CI on Python 3.11–3.13, linting with ruff
 
 ## Quick start
 
