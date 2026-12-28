@@ -47,6 +47,19 @@ def test_load_filters_by_pair(tmp_path):
     assert len(storage.load(path)) == 6
 
 
+def test_concatenated_pair_spelling_matches_existing_label(tmp_path):
+    path = tmp_path / "daily.csv"
+    btc = [replace(c, pair="BTC/USD") for c in candles()]
+    storage.save(path, btc)
+
+    alt = [replace(c, pair="BTCUSD") for c in candles()]
+    assert storage.save(path, alt) == 0
+
+    loaded = storage.load(path, "BTCUSD")
+    assert {c.pair for c in loaded} == {"BTC/USD"}
+    assert len(storage.load(path)) == 3
+
+
 def test_interrupted_save_preserves_existing_csv(tmp_path, monkeypatch):
     path = tmp_path / "daily.csv"
     initial = candles()

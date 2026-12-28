@@ -8,6 +8,7 @@ from stat import S_IMODE
 from tempfile import NamedTemporaryFile
 
 from .models import Candle
+from .pairs import normalize
 
 FIELDS = ["pair", "time", "open", "high", "low", "close", "vwap", "volume", "trades", "closed"]
 
@@ -53,15 +54,23 @@ def save(path: Path, candles: list[Candle]) -> int:
     """Merge candles into the CSV file. Returns how many new rows were added.
 
     Rows are keyed by (pair, time), so running the job again never duplicates data.
+    Pair spellings that name the same API symbol (``BTCUSD`` / ``BTC/USD``) keep
+    the label already present in the file.
     It also fixes the last candle: saved while still open, it is overwritten with
     its final values on the next run.
     """
     destination = path.resolve()
-    rows = {(r["pair"], r["time"]): r for r in _load_rows(destination)}
+    rows = {}
+    symbol_labels: dict[str, str] = {}
+    for row in _load_rows(destination):
+        rows[(row["pair"], row["time"])] = row
+        symbol_labels.setdefault(normalize(row["pair"])[0], row["pair"])
     before = len(rows)
     for candle in candles:
+        label = symbol_labels.setdefault(normalize(candle.pair)[0], candle.pair)
         row = _to_row(candle)
-        rows[(row["pair"], row["time"])] = row
+        row["pair"] = label
+        rows[(label, row["time"])] = row
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = NamedTemporaryFile(
@@ -83,6 +92,15 @@ def save(path: Path, candles: list[Candle]) -> int:
 
 
 def load(path: Path, pair: str | None = None) -> list[Candle]:
-    """Candles from the file, oldest first, optionally only for one pair label."""
-    candles = [_from_row(r) for r in _load_rows(path) if pair is None or r["pair"] == pair]
+    """Candles from the file, oldest first, optionally only for one pair.
+
+    ``pair`` matches by API symbol, so ``BTCUSD`` and ``BTC/USD`` select the
+    same rows whichever label the file uses.
+    """
+    symbol = normalize(pair)[0] if pair is not None else None
+    candles = [
+        _from_row(r)
+        for r in _load_rows(path)
+        if symbol is None or normalize(r["pair"])[0] == symbol
+    ]
     return sorted(candles, key=lambda c: (c.pair, c.time))
