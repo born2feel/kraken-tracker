@@ -51,6 +51,17 @@ def test_history_marks_open_candle(capsys, client):
     assert lines[2].startswith("2026-10-17 00:00") and lines[2].endswith("(open)")
 
 
+@pytest.mark.parametrize("limit", ["0", "-1"])
+def test_history_rejects_nonpositive_limit(limit, capsys, client):
+    with pytest.raises(SystemExit) as exc:
+        main(["history", "ETH/USD", "--limit", limit], client)
+
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert "--limit" in captured.err
+    assert "must be at least 1" in captured.err
+
+
 def test_update_then_plot_from_csv(tmp_path, capsys, client):
     csv_path = tmp_path / "daily.csv"
     png = tmp_path / "eth.png"

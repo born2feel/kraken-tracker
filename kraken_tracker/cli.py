@@ -25,6 +25,16 @@ def _pairs(value: str) -> list[str]:
     return [p.strip() for p in value.split(",") if p.strip()]
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def cmd_price(args, client: KrakenClient) -> None:
     tickers = [client.ticker(pair) for pair in args.pairs]  # fetch all before printing
     print(
@@ -79,7 +89,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("history", help="recent candles of one pair")
     p.add_argument("pair", help="e.g. BTC/USD")
     p.add_argument("--interval", default="1d", choices=INTERVALS, help="default: 1d")
-    p.add_argument("--limit", type=int, default=14, help="number of candles, default: 14")
+    p.add_argument(
+        "--limit", type=_positive_int, default=14, help="number of candles, default: 14"
+    )
     p.set_defaults(func=cmd_history)
 
     p = sub.add_parser("update", help="save daily candles to a CSV file")
