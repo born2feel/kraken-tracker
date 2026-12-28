@@ -10,6 +10,7 @@ from kraken_tracker.pairs import interval_minutes, normalize
         ("btc-usd", ("BTCUSD", "BTC/USD")),
         (" eth_eur ", ("ETHEUR", "ETH/EUR")),
         ("SOLUSD", ("SOLUSD", "SOLUSD")),
+        ("VIRTUALUSDT", ("VIRTUALUSDT", "VIRTUALUSDT")),
     ],
 )
 def test_normalize(raw, expected):

@@ -20,18 +20,19 @@ INTERVALS = {
     "15d": 21600,
 }
 
-_PAIR_RE = re.compile(r"^([A-Za-z0-9]{2,10})[/\-_ ]?([A-Za-z0-9]{2,10})?$")
+_PAIR_RE = re.compile(r"^([A-Za-z0-9]{2,10})[/\-_ ]([A-Za-z0-9]{2,10})$")
+_PLAIN_PAIR_RE = re.compile(r"^[A-Za-z0-9]{2,}$")
 
 
 def normalize(pair: str) -> tuple[str, str]:
     """Return (api_symbol, display_label), e.g. "btc-usd" -> ("BTCUSD", "BTC/USD")."""
     text = pair.strip().upper()
-    match = _PAIR_RE.match(text)
+    if _PLAIN_PAIR_RE.fullmatch(text):  # "BTCUSD" without a separator
+        return text, text
+    match = _PAIR_RE.fullmatch(text)
     if not match:
         raise ValueError(f"invalid pair: {pair!r}, expected e.g. BTC/USD")
     base, quote = match.groups()
-    if quote is None:  # "BTCUSD" without a separator, cannot split reliably
-        return base, base
     return base + quote, f"{base}/{quote}"
 
 
